@@ -12,6 +12,9 @@
     #msg { position: fixed; inset: 0; display: grid; place-content: center;
            text-align: center; padding: 1rem; }
     #msg a { color: #f66; }
+    .open { display: inline-block; margin: 1rem 0; padding: 1.1rem 2rem;
+            border-radius: 999px; background: #f00; color: #fff !important;
+            font: 700 1.3rem system-ui, sans-serif; text-decoration: none; }
     #sound { position: fixed; left: 50%; bottom: 12vh; transform: translateX(-50%);
              z-index: 2; display: none; font: 600 1.1rem system-ui, sans-serif;
              padding: .9rem 1.6rem; border: 0; border-radius: 999px;
@@ -33,6 +36,29 @@
     let queue = [], tries = 0, player = null, current = null, started = false;
 
     function watchUrl(id) { return "https://www.youtube.com/watch?v=" + id; }
+
+    const UA = navigator.userAgent;
+    const IS_ANDROID = /Android/i.test(UA);
+    const IS_IOS = /iPhone|iPad|iPod/i.test(UA) ||
+                   (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1); // iPadOS
+    const IS_PHONE = IS_ANDROID || IS_IOS;
+
+    // Phones: hand off to the YouTube app.
+    function openInApp() {
+      const id = queue[0];
+      const web = watchUrl(id);
+      // Android: intent opens the app, or falls back to youtube.com if not installed.
+      const href = IS_ANDROID
+        ? "intent://www.youtube.com/watch?v=" + id +
+          "#Intent;scheme=https;package=com.google.android.youtube;S.browser_fallback_url=" +
+          encodeURIComponent(web) + ";end"
+        // iOS: a *tapped* youtube.com link opens the app (a scripted redirect usually won't).
+        : web;
+      document.getElementById("msg").innerHTML =
+        '<p>🎄 Random live stream ready</p>' +
+        '<p><a class="open" href="' + href + '">▶ Watch on YouTube</a></p>';
+      if (IS_ANDROID) window.location.href = href;   // try with no tap; button stays as backup
+    }
 
     // Last resort: the old behaviour — go to YouTube itself.
     function bail() {
@@ -97,18 +123,22 @@
         }
       });
 
-    window.onYouTubeIframeAPIReady = function () {
-      listReady.then(playNext, bail);
-    };
-    listReady.catch(bail);
+    if (IS_PHONE) {
+      listReady.then(openInApp, bail);
+    } else {
+      window.onYouTubeIframeAPIReady = function () {
+        listReady.then(playNext, bail);
+      };
+      listReady.catch(bail);
 
-    // If the YouTube player can't load at all (blocked, offline), fall back.
-    setTimeout(function () { if (!started) bail(); }, 10000);
+      // If the YouTube player can't load at all (blocked, offline), fall back.
+      setTimeout(function () { if (!started) bail(); }, 10000);
 
-    const s = document.createElement("script");
-    s.src = "https://www.youtube.com/iframe_api";
-    s.onerror = function () { listReady.then(bail, bail); };
-    document.head.appendChild(s);
+      const s = document.createElement("script");
+      s.src = "https://www.youtube.com/iframe_api";
+      s.onerror = function () { listReady.then(bail, bail); };
+      document.head.appendChild(s);
+    }
   </script>
 </body>
 </html>
