@@ -18,6 +18,11 @@
     .open { display: inline-block; margin: 1rem 0; padding: 1.1rem 2rem;
             border-radius: 999px; background: #f00; color: #fff !important;
             font: 700 1.3rem system-ui, sans-serif; text-decoration: none; }
+    .hint { opacity: .75; font-size: .95rem; }
+    #hint { position: fixed; top: 1rem; left: 50%; transform: translateX(-50%);
+            z-index: 2; display: none; pointer-events: none; white-space: nowrap;
+            padding: .5rem 1rem; border-radius: 999px; font-size: .95rem;
+            background: rgba(0,0,0,.7); color: #fff; transition: opacity 1s; }
     #sound { position: fixed; left: 50%; bottom: 12vh; transform: translateX(-50%);
              z-index: 2; display: none; font: 600 1.1rem system-ui, sans-serif;
              padding: .9rem 1.6rem; border: 0; border-radius: 999px;
@@ -32,6 +37,7 @@
   </div>
   <div id="player"></div>
   <button id="sound" type="button">🔊 Tap for sound</button>
+  <div id="hint">↻ Refresh the page for a different stream</div>
 
   <script>
     const PLAYLIST = "https://www.youtube.com/playlist?list=PLe910roZpdw8";
@@ -65,7 +71,8 @@
         : web;
       document.getElementById("msg").innerHTML =
         '<p>' + EMOJI + ' Random live stream ready</p>' +
-        '<p><a class="open" href="' + href + '">▶ Watch on YouTube</a></p>';
+        '<p><a class="open" href="' + href + '">▶ Watch on YouTube</a></p>' +
+        '<p class="hint">↻ Refresh the page for a different stream</p>';
       if (IS_ANDROID) window.location.href = href;   // try with no tap; button stays as backup
     }
 
@@ -106,6 +113,9 @@
             e.target.mute();
             e.target.playVideo();
             document.getElementById("sound").style.display = "block";
+            const hint = document.getElementById("hint");
+            hint.style.display = "block";
+            setTimeout(function () { hint.style.opacity = "0"; }, 15000);
           },
           // 2/5/100/101/150: bad id, can't play, removed, or embedding disabled.
           onError: function () { playNext(); },
