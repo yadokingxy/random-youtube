@@ -1,0 +1,53 @@
+name: Sync live streams
+
+on:
+  schedule:
+    - cron: "0 9 * * *"        # daily, 09:00 UTC (~4am ET)
+  workflow_dispatch: {}         # lets you run it on demand from the Actions tab
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-live-streams
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    env:
+      PLAYLIST: "https://www.youtube.com/playlist?list=PLe910roZpdw8"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install yt-dlp
+        run: python3 -m pip install --upgrade yt-dlp
+
+      - name: Pull currently-live stream IDs
+        run: |
+          yt-dlp --ignore-errors --no-warnings \
+            --match-filter "live_status=is_live" \
+            --print "%(id)s" \
+            "$PLAYLIST" > ids.txt || true
+          echo "Live streams found: $(grep -c . ids.txt || echo 0)"
+
+      - name: Rebuild videos.json (guarded against empty results)
+        run: |
+          count=$(grep -c . ids.txt || echo 0)
+          if [ "$count" -lt 1 ]; then
+            echo "Nothing returned (rate-limit or all ended) — keeping existing list."
+            exit 0
+          fi
+          python3 -c 'import json; ids=[l.strip() for l in open("ids.txt") if l.strip()]; json.dump(ids, open("videos.json","w"), indent=2)'
+
+      - name: Commit if changed
+        run: |
+          if git diff --quiet -- videos.json; then
+            echo "No change."
+          else
+            git config user.name  "stream-sync-bot"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add videos.json
+            git commit -m "Sync live streams ($(date -u +%F))"
+            git push
+          fi

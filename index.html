@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex">
+  <title>Random Video</title>
+  <style>
+    body { font-family: system-ui, sans-serif; text-align: center;
+           margin: 15vh 1rem; color: #333; }
+    a { color: #c00; }
+  </style>
+  <script>
+    const PLAYLIST = "https://www.youtube.com/playlist?list=PLe910roZpdw8";
+    fetch("videos.json", { cache: "no-store" })
+      .then(function (r) { return r.json(); })
+      .then(function (ids) {
+        if (!Array.isArray(ids) || ids.length === 0) throw new Error("empty list");
+        const id = ids[Math.floor(Math.random() * ids.length)];
+        window.location.replace("https://www.youtube.com/watch?v=" + id);
+      })
+      .catch(function () {
+        // Fallback: the list couldn't load — send them to the playlist.
+        const a = document.getElementById("link");
+        if (a) a.href = PLAYLIST;
+        window.location.replace(PLAYLIST);
+      });
+  </script>
+</head>
+<body>
+  <p>Taking you to a random stream…</p>
+  <p>If nothing happens,
+     <a id="link" href="https://www.youtube.com/playlist?list=PLe910roZpdw8">tap here</a>.
+  </p>
+</body>
+</html>
