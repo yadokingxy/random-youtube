@@ -6,31 +6,109 @@
   <meta name="robots" content="noindex">
   <title>Random Video</title>
   <style>
-    body { font-family: system-ui, sans-serif; text-align: center;
-           margin: 15vh 1rem; color: #333; }
-    a { color: #c00; }
+    html, body { margin: 0; height: 100%; background: #000; color: #eee;
+                 font-family: system-ui, sans-serif; overflow: hidden; }
+    #player { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; }
+    #msg { position: fixed; inset: 0; display: grid; place-content: center;
+           text-align: center; padding: 1rem; }
+    #msg a { color: #f66; }
+    #sound { position: fixed; left: 50%; bottom: 12vh; transform: translateX(-50%);
+             z-index: 2; display: none; font: 600 1.1rem system-ui, sans-serif;
+             padding: .9rem 1.6rem; border: 0; border-radius: 999px;
+             background: rgba(255,255,255,.92); color: #000; cursor: pointer;
+             box-shadow: 0 4px 20px rgba(0,0,0,.5); }
   </style>
+</head>
+<body>
+  <div id="msg">
+    <p>Finding a live stream…</p>
+    <p>If nothing happens, <a id="link" href="https://www.youtube.com/playlist?list=PLe910roZpdw8">tap here</a>.</p>
+  </div>
+  <div id="player"></div>
+  <button id="sound" type="button">🔊 Tap for sound</button>
+
   <script>
     const PLAYLIST = "https://www.youtube.com/playlist?list=PLe910roZpdw8";
-    fetch("videos.json", { cache: "no-store" })
+    const MAX_TRIES = 5;          // streams to try if some can't be embedded
+    let queue = [], tries = 0, player = null, current = null, started = false;
+
+    function watchUrl(id) { return "https://www.youtube.com/watch?v=" + id; }
+
+    // Last resort: the old behaviour — go to YouTube itself.
+    function bail() {
+      const id = current || queue[queue.length - 1];
+      window.location.replace(id ? watchUrl(id) : PLAYLIST);
+    }
+
+    function nextId() {
+      if (tries++ >= MAX_TRIES || queue.length === 0) return null;
+      return queue.pop();
+    }
+
+    let unmuted = false;
+    function unmute() {
+      if (unmuted || !player || !player.unMute) return;   // too early: next tap will do it
+      unmuted = true;
+      player.unMute();
+      player.setVolume(100);
+      player.playVideo();
+      document.getElementById("sound").style.display = "none";
+    }
+
+    function playNext() {
+      const id = nextId();
+      if (!id) return bail();
+      current = id;
+      document.getElementById("link").href = watchUrl(id);
+      if (player) { player.loadVideoById(id); return; }
+      player = new YT.Player("player", {
+        videoId: id,
+        // Browsers always allow *muted* autoplay; sound needs one tap.
+        playerVars: { autoplay: 1, mute: 1, playsinline: 1, rel: 0 },
+        events: {
+          onReady: function (e) {
+            started = true;
+            e.target.mute();
+            e.target.playVideo();
+            document.getElementById("sound").style.display = "block";
+          },
+          // 2/5/100/101/150: bad id, can't play, removed, or embedding disabled.
+          onError: function () { playNext(); },
+          onStateChange: function (e) {
+            if (e.data === YT.PlayerState.ENDED) { tries = 0; playNext(); }
+          }
+        }
+      });
+    }
+
+    // Any tap/key on the page (outside the video itself) turns sound on.
+    document.getElementById("sound").addEventListener("click", unmute);
+    document.addEventListener("pointerdown", unmute);
+    document.addEventListener("keydown", unmute);
+
+    const listReady = fetch("videos.json", { cache: "no-store" })
       .then(function (r) { return r.json(); })
       .then(function (ids) {
         if (!Array.isArray(ids) || ids.length === 0) throw new Error("empty list");
-        const id = ids[Math.floor(Math.random() * ids.length)];
-        window.location.replace("https://www.youtube.com/watch?v=" + id);
-      })
-      .catch(function () {
-        // Fallback: the list couldn't load — send them to the playlist.
-        const a = document.getElementById("link");
-        if (a) a.href = PLAYLIST;
-        window.location.replace(PLAYLIST);
+        queue = ids.slice();
+        for (let i = queue.length - 1; i > 0; i--) {          // shuffle
+          const j = Math.floor(Math.random() * (i + 1));
+          [queue[i], queue[j]] = [queue[j], queue[i]];
+        }
       });
+
+    window.onYouTubeIframeAPIReady = function () {
+      listReady.then(playNext, bail);
+    };
+    listReady.catch(bail);
+
+    // If the YouTube player can't load at all (blocked, offline), fall back.
+    setTimeout(function () { if (!started) bail(); }, 10000);
+
+    const s = document.createElement("script");
+    s.src = "https://www.youtube.com/iframe_api";
+    s.onerror = function () { listReady.then(bail, bail); };
+    document.head.appendChild(s);
   </script>
-</head>
-<body>
-  <p>Taking you to a random stream…</p>
-  <p>If nothing happens,
-     <a id="link" href="https://www.youtube.com/playlist?list=PLe910roZpdw8">tap here</a>.
-  </p>
 </body>
 </html>
