@@ -32,6 +32,12 @@
 
   <script>
     const PLAYLIST = "https://www.youtube.com/playlist?list=PLe910roZpdw8";
+    // Same page serves christmascards.stream and hanukkahcards.stream; the list
+    // (kept fresh by the hourly sync) always lives on christmascards.stream.
+    const HOST = location.hostname;
+    const LIST_URL = HOST.endsWith("christmascards.stream")
+      ? "videos.json" : "https://christmascards.stream/videos.json";
+    const EMOJI = HOST.includes("hanukkah") ? "🕎" : "🎄";
     const MAX_TRIES = 5;          // streams to try if some can't be embedded
     let queue = [], tries = 0, player = null, current = null, started = false;
 
@@ -55,7 +61,7 @@
         // iOS: a *tapped* youtube.com link opens the app (a scripted redirect usually won't).
         : web;
       document.getElementById("msg").innerHTML =
-        '<p>🎄 Random live stream ready</p>' +
+        '<p>' + EMOJI + ' Random live stream ready</p>' +
         '<p><a class="open" href="' + href + '">▶ Watch on YouTube</a></p>';
       if (IS_ANDROID) window.location.href = href;   // try with no tap; button stays as backup
     }
@@ -112,7 +118,7 @@
     document.addEventListener("pointerdown", unmute);
     document.addEventListener("keydown", unmute);
 
-    const listReady = fetch("videos.json", { cache: "no-store" })
+    const listReady = fetch(LIST_URL, { cache: "no-store" })
       .then(function (r) { return r.json(); })
       .then(function (ids) {
         if (!Array.isArray(ids) || ids.length === 0) throw new Error("empty list");
