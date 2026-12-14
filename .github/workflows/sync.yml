@@ -16,19 +16,15 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     env:
-      PLAYLIST: "https://www.youtube.com/playlist?list=PLe910roZpdw8"
+      PLAYLIST_ID: "PLe910roZpdw8"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - name: Install yt-dlp
-        run: python3 -m pip install --upgrade yt-dlp
-
-      - name: Pull currently-live stream IDs
+      - name: Pull currently-live stream IDs (YouTube Data API)
+        env:
+          YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
         run: |
-          yt-dlp --ignore-errors --no-warnings \
-            --match-filter "live_status=is_live" \
-            --print "%(id)s" \
-            "$PLAYLIST" > ids.txt || true
+          python3 .github/scripts/fetch_live.py > ids.txt
           echo "Live streams found: $(grep -c . ids.txt || echo 0)"
 
       - name: Rebuild videos.json (guarded against empty results)
