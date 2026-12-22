@@ -41,12 +41,14 @@
 
   <script>
     const PLAYLIST = "https://www.youtube.com/playlist?list=PLe910roZpdw8";
-    // Same page serves christmascards.stream and hanukkahcards.stream; the list
+    // Same page serves christmascards.stream, hanukkahcards.stream and
+    // odanasasthicards.stream; the list
     // (kept fresh by the hourly sync) always lives on christmascards.stream.
     const HOST = location.hostname;
     const LIST_URL = HOST.endsWith("christmascards.stream")
       ? "videos.json" : "https://christmascards.stream/videos.json";
-    const EMOJI = HOST.includes("hanukkah") ? "🕎" : "🎄";
+    const EMOJI = HOST.includes("hanukkah") ? "🕎"
+                : HOST.includes("odanasasthi") ? "🪷" : "🎄";
     const MAX_TRIES = 5;          // streams to try if some can't be embedded
     let queue = [], tries = 0, player = null, current = null, started = false;
 
